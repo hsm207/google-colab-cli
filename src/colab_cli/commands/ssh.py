@@ -441,6 +441,11 @@ def _bridge_proxy_mode(ws: websocket.WebSocket) -> int:
       0 when either side closes.
     """
     stdin_fd = sys.stdin.buffer.fileno()
+    if sys.platform == "win32":
+        import msvcrt
+
+        msvcrt.setmode(stdin_fd, os.O_BINARY)
+        msvcrt.setmode(sys.stdout.buffer.fileno(), os.O_BINARY)
 
     def stdin_to_ws():
         try:

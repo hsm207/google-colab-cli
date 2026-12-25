@@ -312,3 +312,15 @@ def test_repro_windows_ssh_proceeds_past_credential_check(monkeypatch, mocker, c
     which.assert_called_once_with("ssh")
     colab.assert_not_called()
     assert "Windows OpenSSH Client" in capsys.readouterr().out
+
+
+def test_bridge_proxy_mode_sets_binary_mode_on_windows(monkeypatch, mocker):
+    msvcrt = SimpleNamespace(setmode=mocker.Mock())
+    monkeypatch.setitem(sys.modules, "msvcrt", msvcrt)
+    monkeypatch.setattr(ssh.sys, "platform", "win32")
+    monkeypatch.setattr(ssh.os, "O_BINARY", 0x8000, raising=False)
+    monkeypatch.setattr(ssh.sys, "stdin", SimpleNamespace(buffer=SimpleNamespace(fileno=lambda: 0)))
+    monkeypatch.setattr(ssh.sys, "stdout", SimpleNamespace(buffer=SimpleNamespace(fileno=lambda: 1)))
+    ws = SimpleNamespace(recv_data=lambda control_frame: (ssh.websocket.ABNF.OPCODE_CLOSE, b""), close=lambda: None)
+    ssh._bridge_proxy_mode(ws)
+    assert msvcrt.setmode.call_args_list == [mocker.call(0, 0x8000), mocker.call(1, 0x8000)]
